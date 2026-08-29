@@ -19,15 +19,30 @@ import {
 import { sanityFetch } from "@/sanity/lib/live";
 import { FEATURED_COURSES_QUERY, STATS_QUERY } from "@/sanity/lib/queries";
 import { currentUser } from "@clerk/nextjs/server";
+import type {
+  FEATURED_COURSES_QUERYResult,
+  STATS_QUERYResult,
+} from "@/sanity.types";
 
 export default async function Home() {
-  // Fetch featured courses, stats, and check auth status
-  const [{ data: courses }, { data: stats }, user] = await Promise.all([
-    sanityFetch({ query: FEATURED_COURSES_QUERY }),
-    sanityFetch({ query: STATS_QUERY }),
-    currentUser(),
-  ]);
+  const userPromise = currentUser();
 
+  // Sanity content is optional: a failed fetch degrades the courses grid
+  // instead of taking down the hero, tiers, and testimonials.
+  let courses: FEATURED_COURSES_QUERYResult = [];
+  let stats: STATS_QUERYResult | null = null;
+  try {
+    const [coursesResult, statsResult] = await Promise.all([
+      sanityFetch({ query: FEATURED_COURSES_QUERY }),
+      sanityFetch({ query: STATS_QUERY }),
+    ]);
+    courses = coursesResult.data ?? [];
+    stats = statsResult.data;
+  } catch (error) {
+    console.error("Homepage Sanity fetch failed; rendering without courses", error);
+  }
+
+  const user = await userPromise;
   const isSignedIn = !!user;
 
   return (
